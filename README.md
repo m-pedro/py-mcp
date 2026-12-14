@@ -1,6 +1,6 @@
 # py-mcp
 
-A lightweight, zero-dependency Python **Model Context Protocol (MCP)** server communicating via JSON-RPC 2.0 over `stdio`. Supports **Tools**, **Resources**, and **Prompts**, including built-in integration with `taskcli`.
+A lightweight, zero-dependency **Model Context Protocol (MCP)** server communicating via JSON-RPC 2.0 over `stdio`. Supports **Tools**, **Resources**, and **Prompts**, including built-in integration with `taskcli`.
 
 ## Capabilities
 
