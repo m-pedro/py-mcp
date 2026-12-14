@@ -112,3 +112,70 @@ def test_prompts_list_and_get():
         "params": {"name": "summarize", "arguments": {}},
     })
     assert missing_arg["error"]["code"] == -32602
+
+
+def test_taskcli_mcp_tools(tmp_path):
+    from mcp_server.task_tools import register_task_tools
+    from mcp_server.tools import ToolRegistry
+
+    db_file = tmp_path / "tasks.json"
+    registry = ToolRegistry()
+    register_task_tools(registry, db_path=db_file)
+    handler = MCPHandler(registry)
+
+    # Add two tasks
+    add1 = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "add_task",
+            "arguments": {"title": "Ship py-mcp", "priority": "high", "due": "2026-12-31"},
+        },
+    })
+    assert add1["result"]["isError"] is False
+    created = json.loads(add1["result"]["content"][0]["text"])
+    assert created == {
+        "id": 1,
+        "title": "Ship py-mcp",
+        "done": False,
+        "priority": "high",
+        "due": "2026-12-31",
+    }
+
+    handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {"name": "add_task", "arguments": {"title": "Buy coffee", "priority": "low"}},
+    })
+
+    # Complete task 1
+    done = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {"name": "complete_task", "arguments": {"id": 1}},
+    })
+    assert done["result"]["isError"] is False
+    assert json.loads(done["result"]["content"][0]["text"])["done"] is True
+
+    # List pending tasks only
+    listed = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {"name": "list_tasks", "arguments": {"pending_only": True}},
+    })
+    pending = json.loads(listed["result"]["content"][0]["text"])
+    assert len(pending) == 1
+    assert pending[0]["title"] == "Buy coffee"
+
+    # Missing task ID returns isError: True
+    missing = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": {"name": "complete_task", "arguments": {"id": 99}},
+    })
+    assert missing["result"]["isError"] is True

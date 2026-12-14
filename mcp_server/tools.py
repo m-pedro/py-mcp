@@ -81,4 +81,6 @@ def default_registry() -> ToolRegistry:
             handler=_word_count,
         )
     )
+    from mcp_server.task_tools import register_task_tools
+    register_task_tools(registry)
     return registry
