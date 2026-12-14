@@ -50,3 +50,65 @@ def test_stdio_transport_roundtrip():
     lines = outgoing.getvalue().strip().splitlines()
     assert len(lines) == 1
     assert json.loads(lines[0]) == {"jsonrpc": "2.0", "id": 1, "result": {}}
+
+
+def test_resources_list_and_read():
+    from mcp_server import default_resource_registry
+
+    handler = MCPHandler(default_registry(), resources=default_resource_registry())
+
+    init_resp = handler.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    assert "resources" in init_resp["result"]["capabilities"]
+
+    list_resp = handler.handle_message({"jsonrpc": "2.0", "id": 2, "method": "resources/list"})
+    uris = [r["uri"] for r in list_resp["result"]["resources"]]
+    assert "py-mcp://server/info" in uris
+
+    read_resp = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "resources/read",
+        "params": {"uri": "py-mcp://server/info"},
+    })
+    content = read_resp["result"]["contents"][0]
+    assert content["mimeType"] == "application/json"
+    assert '"name": "py-mcp"' in content["text"]
+
+    missing = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "resources/read",
+        "params": {"uri": "py-mcp://missing"},
+    })
+    assert missing["error"]["code"] == -32602
+
+
+def test_prompts_list_and_get():
+    from mcp_server import default_prompt_registry
+
+    handler = MCPHandler(default_registry(), prompts=default_prompt_registry())
+
+    init_resp = handler.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    assert "prompts" in init_resp["result"]["capabilities"]
+
+    list_resp = handler.handle_message({"jsonrpc": "2.0", "id": 2, "method": "prompts/list"})
+    names = [p["name"] for p in list_resp["result"]["prompts"]]
+    assert "summarize" in names
+
+    get_resp = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "prompts/get",
+        "params": {"name": "summarize", "arguments": {"text": "MCP is great.", "style": "one line"}},
+    })
+    msg_text = get_resp["result"]["messages"][0]["content"]["text"]
+    assert "one line" in msg_text
+    assert "MCP is great." in msg_text
+
+    missing_arg = handler.handle_message({
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "prompts/get",
+        "params": {"name": "summarize", "arguments": {}},
+    })
+    assert missing_arg["error"]["code"] == -32602
